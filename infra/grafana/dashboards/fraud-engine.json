@@ -1,0 +1,44 @@
+{
+  "title": "Fraud Engine",
+  "uid": "fraud-engine",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Transazioni/s per decisione",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (decision) (rate(fraud_transactions_total[1m]))", "legendFormat": "{{decision}}", "refId": "A" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Latenza scoring (p50 / p99)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "expr": "histogram_quantile(0.5, sum by (le) (rate(fraud_scoring_latency_seconds_bucket[1m])))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(fraud_scoring_latency_seconds_bucket[1m])))", "legendFormat": "p99", "refId": "B" }
+      ]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Messaggi in DLQ",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(fraud_dlq_messages_total)", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Duplicati scartati (idempotenza)",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum(fraud_transactions_duplicates_total)", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Generatore: messaggi inviati/s",
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (kind, fraud) (rate(generator_sent_total[1m]))", "legendFormat": "{{kind}} fraud={{fraud}}", "refId": "A" }]
+    }
+  ]
+}

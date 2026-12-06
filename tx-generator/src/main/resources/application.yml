@@ -1,0 +1,37 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: tx-generator
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: 1
+      properties:
+        linger.ms: 5
+
+# Valori iniziali; modificabili a runtime con PUT /api/generator/settings o dalla pagina di controllo.
+generator:
+  autostart: ${GEN_AUTOSTART:true}
+  fraud-percentage: ${GEN_FRAUD_PERCENTAGE:2.0}       # % di transazioni fraudolente sul totale
+  tps: ${GEN_TPS:5}                                     # transazioni al secondo (anche < 1)
+  total-count: ${GEN_TOTAL_COUNT:0}                     # 0 = infinito
+  customers: ${GEN_CUSTOMERS:2000}
+  card-percentage: ${GEN_CARD_PERCENTAGE:80}            # resto = bonifici SEPA
+  anomaly-percentage: ${GEN_ANOMALY_PERCENTAGE:4}       # % di operazioni lecite "strane" (test falsi positivi)
+  warmup-per-customer: ${GEN_WARMUP_PER_CUSTOMER:10}    # storico retrodatato per costruire i profili
+  warmup-tps: ${GEN_WARMUP_TPS:500}
+  cooldown-seconds: ${GEN_COOLDOWN_SECONDS:180}         # distanza minima tra due operazioni lecite dello stesso cliente
+  seed: ${GEN_SEED:42}
+  scenarios: ${GEN_SCENARIOS:}                          # vuoto = tutti
+  topic-card: ${TOPIC_CARD:transactions.card}
+  topic-sepa: ${TOPIC_SEPA:transactions.sepa}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus

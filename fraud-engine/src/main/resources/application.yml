@@ -1,0 +1,64 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: fraud-engine
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fraud}
+    username: ${DB_USER:fraud}
+    password: ${DB_PASSWORD:fraud}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: fraud-engine
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
+      concurrency: ${KAFKA_CONCURRENCY:3}
+
+fraud:
+  topics:
+    card: ${TOPIC_CARD:transactions.card}
+    sepa: ${TOPIC_SEPA:transactions.sepa}
+    dlq: ${TOPIC_DLQ:transactions.dlq}
+    decisions: ${TOPIC_DECISIONS:fraud.decisions}
+  thresholds:
+    review: 40
+    decline: 70
+    correlation-bonus: 15
+  security:
+    jwt-secret: ${FRAUD_JWT_SECRET:change-me-change-me-change-me-change-me-0123}
+    jwt-ttl-hours: 8
+    cookie-secure: ${FRAUD_COOKIE_SECURE:false}
+    admin-password: ${FRAUD_ADMIN_PASSWORD:admin123}
+    analyst-password: ${FRAUD_ANALYST_PASSWORD:analyst123}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    distribution:
+      percentiles-histogram:
+        fraud.scoring.latency: true

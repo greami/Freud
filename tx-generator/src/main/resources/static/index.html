@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Generatore transazioni</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 900px; padding: 0 1rem; color: #1f2937; }
+  h1 { font-size: 1.4rem; }
+  fieldset { border: 1px solid #d1d5db; border-radius: 8px; margin-bottom: 1rem; }
+  label { display: inline-block; width: 280px; margin: .3rem 0; }
+  input[type=text], input[type=number] { width: 140px; padding: 3px; }
+  button { padding: .45rem 1rem; margin-right: .4rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+  button.s { background: #6b7280; } button.d { background: #dc2626; }
+  pre { background: #f3f4f6; padding: 1rem; border-radius: 8px; overflow: auto; }
+  #msg { color: #dc2626; }
+</style>
+</head>
+<body>
+<h1>Generatore transazioni bancarie</h1>
+<p>Stato: <b id="state">-</b> &middot; inviate <b id="sent">0</b> (frodi <b id="fraud">0</b>, <span id="pct">0</span>%) &middot; <span id="tps">0</span> tps</p>
+<fieldset><legend>Parametri</legend>
+  <div><label>% transazioni fraudolente</label><input type="number" step="0.1" id="fraudPercentage"></div>
+  <div><label>Transazioni al secondo (tps)</label><input type="number" step="0.1" id="tps_in"></div>
+  <div><label>Quantita' totale (0 = infinito)</label><input type="number" id="totalCount"></div>
+  <div><label>Numero clienti</label><input type="number" id="customers"></div>
+  <div><label>% operazioni carta (resto SEPA)</label><input type="number" id="cardPercentage"></div>
+  <div><label>% anomalie lecite (falsi positivi)</label><input type="number" step="0.1" id="anomalyPercentage"></div>
+  <div><label>Storico per cliente (warm-up)</label><input type="number" id="warmupPerCustomer"></div>
+  <div><label>Seed</label><input type="number" id="seed"></div>
+  <div><label>Scenari (vuoto = tutti)</label><input type="text" id="scenarios" style="width:480px"></div>
+  <p id="valid" style="font-size:.85rem;color:#6b7280"></p>
+  <button onclick="save()">Applica</button><span id="msg"></span>
+</fieldset>
+<button onclick="post('start')">Start</button><button class="s" onclick="post('stop')">Stop</button><button class="d" onclick="post('reset')">Reset</button>
+<h3>Dettaglio per scenario/etichetta</h3>
+<pre id="labels"></pre>
+<script>
+const ids = ['fraudPercentage','totalCount','customers','cardPercentage','anomalyPercentage','warmupPerCustomer','seed'];
+let loaded = false;
+async function refresh() {
+  const s = await (await fetch('/api/generator/status')).json();
+  document.getElementById('state').textContent = s.state + (s.state === 'WARMUP' ? ` (${s.warmupSent}/${s.warmupTotal})` : '');
+  document.getElementById('sent').textContent = s.sentTotal;
+  document.getElementById('fraud').textContent = s.sentFraud;
+  document.getElementById('pct').textContent = s.fraudPercentageActual;
+  document.getElementById('tps').textContent = s.actualTps;
+  document.getElementById('labels').textContent = Object.entries(s.byLabel).map(([k, v]) => k.padEnd(40) + v).join('\n');
+  document.getElementById('valid').textContent = 'Scenari validi: ' + s.scenarios.join(', ');
+  if (!loaded) {
+    ids.forEach(i => document.getElementById(i).value = s.settings[i]);
+    document.getElementById('tps_in').value = s.settings.tps;
+    document.getElementById('scenarios').value = s.settings.scenarios.join(',');
+    loaded = true;
+  }
+}
+async function post(a) { await fetch('/api/generator/' + a, { method: 'POST' }); refresh(); }
+async function save() {
+  const body = {};
+  ids.forEach(i => body[i] = Number(document.getElementById(i).value));
+  body.tps = Number(document.getElementById('tps_in').value);
+  body.scenarios = document.getElementById('scenarios').value.split(',').map(x => x.trim()).filter(Boolean);
+  const r = await fetch('/api/generator/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  document.getElementById('msg').textContent = r.ok ? '' : (await r.json()).error;
+  refresh();
+}
+refresh(); setInterval(refresh, 1500);
+</script>
+</body>
+</html>
