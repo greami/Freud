@@ -262,10 +262,16 @@ jobs:
   codeql:
     name: CodeQL
     runs-on: ubuntu-latest
+    needs: [java-tests, frontend-build]
     permissions:
       actions: read
       contents: read
       security-events: write
+    env:
+      MAVEN_OPTS: >-
+        -Dmaven.wagon.http.retryHandler.count=5
+        -Dmaven.wagon.httpconnectionManager.ttlSeconds=60
+        -Dmaven.wagon.http.retryHandler.requestSentEnabled=true
     steps:
       - name: Inizio checkout CodeQL
         run: |
@@ -312,8 +318,25 @@ jobs:
       - name: Build analyzed projects
         run: |
           echo "INIZIO: build dei progetti analizzati da CodeQL."
-          (cd fraud-engine && mvn --batch-mode --no-transfer-progress -DskipTests package)
-          (cd tx-generator && mvn --batch-mode --no-transfer-progress -DskipTests package)
+          build_maven_with_retry() {
+            local module="$1"
+            for attempt in 1 2 3; do
+              echo "Tentativo $attempt/3: build Maven di $module."
+              if (cd "$module" && mvn --batch-mode --no-transfer-progress -DskipTests package); then
+                echo "Build Maven completato per $module."
+                return 0
+              fi
+              if [[ "$attempt" -lt 3 ]]; then
+                echo "Build di $module fallito; nuovo tentativo tra $((attempt * 30)) secondi."
+                sleep $((attempt * 30))
+              fi
+            done
+            echo "Build Maven fallito definitivamente per $module." >&2
+            return 1
+          }
+
+          build_maven_with_retry fraud-engine
+          build_maven_with_retry tx-generator
           (cd fraud-ui && npm ci --no-audit --no-fund && npm run build)
           echo "FINE: build dei progetti analizzati da CodeQL."
       - name: Inizio analisi CodeQL
@@ -366,7 +389,7 @@ jobs:
         run: |
           echo "INIZIO: scansione dell'immagine fraud-engine."
       - name: Scan fraud-engine image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2
         with:
           image-ref: fraud-engine-ci:latest
           format: table
@@ -381,7 +404,7 @@ jobs:
         run: |
           echo "INIZIO: scansione dell'immagine tx-generator."
       - name: Scan tx-generator image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2
         with:
           image-ref: tx-generator-ci:latest
           format: table
@@ -396,7 +419,7 @@ jobs:
         run: |
           echo "INIZIO: scansione dell'immagine fraud-ui."
       - name: Scan fraud-ui image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2
         with:
           image-ref: fraud-ui-ci:latest
           format: table
