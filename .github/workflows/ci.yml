@@ -1,0 +1,409 @@
+name: Project CI
+
+on:
+  push: {}
+  pull_request: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  java-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [fraud-engine, tx-generator]
+    steps:
+      - name: Inizio checkout repository Java
+        run: |
+          echo "INIZIO: checkout del repository per il modulo ${{ matrix.module }}."
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Fine checkout repository Java
+        run: |
+          echo "FINE: checkout completato per il modulo ${{ matrix.module }}."
+      - name: Inizio configurazione Java 21
+        run: |
+          echo "INIZIO: configurazione di Java 21."
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Fine configurazione Java 21
+        run: |
+          echo "FINE: Java 21 configurato."
+      - name: Run Maven tests and verify coverage
+        working-directory: ${{ matrix.module }}
+        run: |
+          echo "INIZIO: test Maven e verifica coverage per ${{ matrix.module }}."
+          mvn --batch-mode --no-transfer-progress verify
+          echo "FINE: test Maven e verifica coverage completati per ${{ matrix.module }}."
+      - name: Inizio upload report Java
+        if: always()
+        run: |
+          echo "INIZIO: pubblicazione dei report Java per ${{ matrix.module }}."
+      - name: Upload JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-reports-${{ matrix.module }}
+          path: |
+            ${{ matrix.module }}/target/site/jacoco/
+            ${{ matrix.module }}/target/surefire-reports/
+          if-no-files-found: ignore
+      - name: Fine upload report Java
+        if: always()
+        run: |
+          echo "FINE: pubblicazione dei report Java per ${{ matrix.module }}."
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inizio checkout frontend
+        run: |
+          echo "INIZIO: checkout del repository frontend."
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Fine checkout frontend
+        run: |
+          echo "FINE: checkout del repository frontend."
+      - name: Inizio configurazione Node.js 22
+        run: |
+          echo "INIZIO: configurazione di Node.js 22."
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: fraud-ui/package-lock.json
+      - name: Fine configurazione Node.js 22
+        run: |
+          echo "FINE: Node.js 22 configurato."
+      - name: Install dependencies
+        working-directory: fraud-ui
+        run: |
+          echo "INIZIO: installazione delle dipendenze frontend."
+          npm ci --no-audit --no-fund
+          echo "FINE: dipendenze frontend installate."
+      - name: Type-check and build frontend
+        working-directory: fraud-ui
+        run: |
+          echo "INIZIO: type-check e build frontend."
+          npm run build
+          echo "FINE: type-check e build frontend completati."
+      - name: Lint frontend
+        working-directory: fraud-ui
+        run: |
+          echo "INIZIO: lint frontend."
+          npm run lint
+          echo "FINE: lint frontend completato."
+      - name: Test frontend with coverage
+        working-directory: fraud-ui
+        run: |
+          echo "INIZIO: test frontend e verifica coverage."
+          npm run test:coverage -- --run
+          echo "FINE: test frontend e verifica coverage completati."
+      - name: Inizio upload report frontend
+        if: always()
+        run: |
+          echo "INIZIO: pubblicazione dei report frontend."
+      - name: Upload frontend reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-reports
+          path: |
+            fraud-ui/coverage/
+            fraud-ui/test-results/
+          if-no-files-found: ignore
+      - name: Fine upload report frontend
+        if: always()
+        run: |
+          echo "FINE: pubblicazione dei report frontend."
+
+  integration:
+    runs-on: ubuntu-latest
+    needs: [java-tests, frontend-build]
+    timeout-minutes: 30
+    env:
+      POSTGRES_DB: fraud_ci
+      POSTGRES_USER: fraud_ci
+      POSTGRES_PASSWORD: ci-postgres-password
+      FRAUD_JWT_SECRET: ci-only-secret-key-with-at-least-32-characters
+      FRAUD_COOKIE_SECURE: 'false'
+      FRAUD_ADMIN_PASSWORD: ci-admin-password
+      FRAUD_ANALYST_PASSWORD: ci-analyst-password
+      GEN_AUTOSTART: 'true'
+      GEN_FRAUD_PERCENTAGE: '2'
+      GEN_TPS: '5'
+      GEN_TOTAL_COUNT: '1'
+      GEN_CUSTOMERS: '10'
+      GEN_CARD_PERCENTAGE: '100'
+      GEN_ANOMALY_PERCENTAGE: '0'
+      GEN_WARMUP_PER_CUSTOMER: '0'
+      GEN_COOLDOWN_SECONDS: '0'
+      GEN_SEED: '42'
+      GEN_SCENARIOS: ''
+      GRAFANA_ADMIN_PASSWORD: ci-grafana-password
+    steps:
+      - name: Inizio checkout integrazione
+        run: |
+          echo "INIZIO: checkout del repository per il test d'integrazione."
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Fine checkout integrazione
+        run: |
+          echo "FINE: checkout del repository per il test d'integrazione."
+      - name: Validate Docker Compose configuration
+        run: |
+          echo "INIZIO: validazione della configurazione Docker Compose."
+          docker compose config --quiet
+          echo "FINE: configurazione Docker Compose valida."
+      - name: Start full stack
+        run: |
+          echo "INIZIO: avvio dello stack completo."
+          docker compose up --build --detach
+          echo "FINE: stack completo avviato."
+      - name: Wait for services and verify integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "INIZIO: attesa dei servizi e verifica dell'integrazione."
+
+          wait_for_url() {
+            local url="$1"
+            echo "Attesa del servizio: $url"
+            for attempt in {1..30}; do
+              if curl --fail --silent --connect-timeout 2 --max-time 2 "$url" >/dev/null; then
+                echo "Servizio disponibile: $url"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "Timeout durante l'attesa del servizio $url" >&2
+            return 1
+          }
+
+          echo "Verifica degli endpoint HTTP."
+          wait_for_url http://localhost:18080/actuator/health/readiness
+          wait_for_url http://localhost:8081/actuator/health
+          wait_for_url http://localhost:8088/
+          wait_for_url http://localhost:8085/subjects
+          wait_for_url http://localhost:18090/
+          wait_for_url http://localhost:9090/-/healthy
+          wait_for_url http://localhost:3000/api/health
+
+          echo "Verifica della disponibilita' di PostgreSQL e Redis."
+          docker compose exec -T postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          docker compose exec -T redis redis-cli ping | grep --fixed-strings --line-regexp PONG
+
+          echo "Verifica dei topic Kafka."
+          topics="$(docker compose exec -T kafka kafka-topics --bootstrap-server kafka:29092 --list)"
+          for topic in transactions.card transactions.sepa transactions.dlq fraud.decisions; do
+            if ! grep --fixed-strings --line-regexp --quiet "$topic" <<< "$topics"; then
+              echo "Kafka topic not found: $topic" >&2
+              exit 1
+            fi
+          done
+
+          echo "Verifica della pubblicazione di una transazione su Kafka."
+          message="$(docker compose exec -T kafka kafka-console-consumer \
+            --bootstrap-server kafka:29092 \
+            --topic transactions.card \
+            --from-beginning \
+            --max-messages 1 \
+            --timeout-ms 15000)"
+          if [[ -z "$message" ]]; then
+            echo "Il generatore di transazioni non ha pubblicato su Kafka" >&2
+            exit 1
+          fi
+          echo "FINE: attesa dei servizi e verifica dell'integrazione completate."
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          echo "INIZIO: raccolta dei log dei servizi dopo un errore."
+          docker compose logs --no-color
+          echo "FINE: raccolta dei log dei servizi completata."
+      - name: Upload integration logs
+        if: always()
+        run: |
+          echo "INIZIO: salvataggio dei log Docker."
+          docker compose logs --no-color > integration-docker.log
+          echo "FINE: log Docker salvati."
+      - name: Inizio upload report integrazione
+        if: always()
+        run: |
+          echo "INIZIO: pubblicazione dei report d'integrazione."
+      - name: Upload integration artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-logs
+          path: integration-docker.log
+          if-no-files-found: ignore
+      - name: Fine upload report integrazione
+        if: always()
+        run: |
+          echo "FINE: pubblicazione dei report d'integrazione."
+      - name: Stop stack
+        if: always()
+        run: |
+          echo "INIZIO: arresto e pulizia dello stack."
+          docker compose down --volumes --remove-orphans
+          echo "FINE: stack arrestato e ambiente ripulito."
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Inizio checkout CodeQL
+        run: |
+          echo "INIZIO: checkout per l'analisi CodeQL."
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Fine checkout CodeQL
+        run: |
+          echo "FINE: checkout per l'analisi CodeQL."
+      - name: Inizio inizializzazione CodeQL
+        run: |
+          echo "INIZIO: inizializzazione di CodeQL."
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java,javascript-typescript
+      - name: Fine inizializzazione CodeQL
+        run: |
+          echo "FINE: CodeQL inizializzato."
+      - name: Inizio configurazione Java per CodeQL
+        run: |
+          echo "INIZIO: configurazione di Java 21 per CodeQL."
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Fine configurazione Java per CodeQL
+        run: |
+          echo "FINE: Java 21 configurato per CodeQL."
+      - name: Inizio configurazione Node.js per CodeQL
+        run: |
+          echo "INIZIO: configurazione di Node.js 22 per CodeQL."
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: fraud-ui/package-lock.json
+      - name: Fine configurazione Node.js per CodeQL
+        run: |
+          echo "FINE: Node.js 22 configurato per CodeQL."
+      - name: Build analyzed projects
+        run: |
+          echo "INIZIO: build dei progetti analizzati da CodeQL."
+          (cd fraud-engine && mvn --batch-mode --no-transfer-progress -DskipTests package)
+          (cd tx-generator && mvn --batch-mode --no-transfer-progress -DskipTests package)
+          (cd fraud-ui && npm ci --no-audit --no-fund && npm run build)
+          echo "FINE: build dei progetti analizzati da CodeQL."
+      - name: Inizio analisi CodeQL
+        run: |
+          echo "INIZIO: analisi CodeQL."
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
+      - name: Fine analisi CodeQL
+        if: always()
+        run: |
+          echo "FINE: analisi CodeQL terminata con stato ${{ job.status }}."
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Inizio dependency review
+        run: |
+          echo "INIZIO: verifica delle dipendenze modificate."
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+      - name: Fine dependency review
+        if: always()
+        run: |
+          echo "FINE: verifica delle dipendenze terminata con stato ${{ job.status }}."
+
+  container-scan:
+    name: Scan container images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inizio checkout scansione container
+        run: |
+          echo "INIZIO: checkout per la scansione delle immagini."
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Fine checkout scansione container
+        run: |
+          echo "FINE: checkout per la scansione delle immagini."
+      - name: Build application images
+        run: |
+          echo "INIZIO: build delle immagini applicative."
+          docker build --tag fraud-engine-ci:latest ./fraud-engine
+          docker build --tag tx-generator-ci:latest ./tx-generator
+          docker build --tag fraud-ui-ci:latest ./fraud-ui
+          echo "FINE: build delle immagini applicative."
+      - name: Inizio scansione fraud-engine
+        run: |
+          echo "INIZIO: scansione dell'immagine fraud-engine."
+      - name: Scan fraud-engine image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: fraud-engine-ci:latest
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Fine scansione fraud-engine
+        if: always()
+        run: |
+          echo "FINE: scansione dell'immagine fraud-engine."
+      - name: Inizio scansione tx-generator
+        run: |
+          echo "INIZIO: scansione dell'immagine tx-generator."
+      - name: Scan tx-generator image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: tx-generator-ci:latest
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Fine scansione tx-generator
+        if: always()
+        run: |
+          echo "FINE: scansione dell'immagine tx-generator."
+      - name: Inizio scansione fraud-ui
+        run: |
+          echo "INIZIO: scansione dell'immagine fraud-ui."
+      - name: Scan fraud-ui image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: fraud-ui-ci:latest
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Fine scansione fraud-ui
+        if: always()
+        run: |
+          echo "FINE: scansione dell'immagine fraud-ui terminata con stato ${{ job.status }}."
