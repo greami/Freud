@@ -389,7 +389,7 @@ jobs:
         run: |
           echo "INIZIO: scansione dell'immagine fraud-engine."
       - name: Scan fraud-engine image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fraud-engine-ci:latest
           format: table
@@ -404,7 +404,7 @@ jobs:
         run: |
           echo "INIZIO: scansione dell'immagine tx-generator."
       - name: Scan tx-generator image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: tx-generator-ci:latest
           format: table
@@ -419,7 +419,7 @@ jobs:
         run: |
           echo "INIZIO: scansione dell'immagine fraud-ui."
       - name: Scan fraud-ui image
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fraud-ui-ci:latest
           format: table
