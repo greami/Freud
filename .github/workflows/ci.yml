@@ -23,7 +23,7 @@ jobs:
         run: |
           echo "INIZIO: checkout del repository per il modulo ${{ matrix.module }}."
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fine checkout repository Java
         run: |
           echo "FINE: checkout completato per il modulo ${{ matrix.module }}."
@@ -51,7 +51,7 @@ jobs:
           echo "INIZIO: pubblicazione dei report Java per ${{ matrix.module }}."
       - name: Upload JaCoCo report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: java-reports-${{ matrix.module }}
           path: |
@@ -70,7 +70,7 @@ jobs:
         run: |
           echo "INIZIO: checkout del repository frontend."
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fine checkout frontend
         run: |
           echo "FINE: checkout del repository frontend."
@@ -116,7 +116,7 @@ jobs:
           echo "INIZIO: pubblicazione dei report frontend."
       - name: Upload frontend reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: frontend-reports
           path: |
@@ -157,7 +157,7 @@ jobs:
         run: |
           echo "INIZIO: checkout del repository per il test d'integrazione."
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fine checkout integrazione
         run: |
           echo "FINE: checkout del repository per il test d'integrazione."
@@ -243,7 +243,7 @@ jobs:
           echo "INIZIO: pubblicazione dei report d'integrazione."
       - name: Upload integration artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: integration-logs
           path: integration-docker.log
@@ -277,7 +277,7 @@ jobs:
         run: |
           echo "INIZIO: checkout per l'analisi CodeQL."
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fine checkout CodeQL
         run: |
           echo "FINE: checkout per l'analisi CodeQL."
@@ -374,7 +374,7 @@ jobs:
         run: |
           echo "INIZIO: checkout per la scansione delle immagini."
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Fine checkout scansione container
         run: |
           echo "FINE: checkout per la scansione delle immagini."
@@ -473,7 +473,7 @@ jobs:
           exit-code: '0'
       - name: Pubblica report Trivy
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: trivy-container-reports
           if-no-files-found: warn
