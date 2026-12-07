@@ -1,18 +1,44 @@
 name: GitHub push dev ops
-run-name: ${{ github.actor }} is testing out GitHub Actions 🚀
+run-name: ${{ github.actor }} is testing out GitHub Actions
 on: [push]
 jobs:
   Explore-GitHub-Actions:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "🎉 Il processo è stato avviato automaticamente dal evento ${{ github.event_name }}."
-      - run: echo "🐧 Questo processo è ora in esecuzione su un server ${{ runner.os }} ospitato da GitHub!"
-      - run: echo "🔎 Il nome del tuo branch è ${{ github.ref }} e il tuo repository è ${{ github.repository }}."
-      - name: Check out repository code
-        uses: actions/checkout@v6
-      - run: echo "💡 Il repository ${{ github.repository }} è stato clonato nel runner."
-      - run: echo "🖥️ Il workflow è ora pronto per testare il tuo codice sul runner."
-      - name: List files in the repository
+      - name: Inizio verifica evento
         run: |
-          ls ${{ github.workspace }}
-      - run: echo "🍏 Lo stato di questo processo è ${{ job.status }}."
+          echo "INIZIO: verifica dell'evento GitHub."
+          echo "Il processo e' stato avviato dall'evento: ${{ github.event_name }}"
+          echo "FINE: verifica dell'evento GitHub."
+      - name: Inizio verifica ambiente
+        run: |
+          echo "INIZIO: verifica dell'ambiente di esecuzione."
+          echo "Sistema operativo del runner: ${{ runner.os }}"
+          echo "FINE: verifica dell'ambiente di esecuzione."
+      - name: Inizio verifica repository e branch
+        run: |
+          echo "INIZIO: verifica del repository e del branch."
+          echo "Branch o riferimento: ${{ github.ref }}"
+          echo "Repository: ${{ github.repository }}"
+          echo "FINE: verifica del repository e del branch."
+      - name: Inizio checkout del repository
+        run: |
+          echo "INIZIO: clonazione del repository."
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Fine checkout del repository
+        run: |
+          echo "FINE: repository ${{ github.repository }} clonato nel runner."
+          echo "Il workflow e' pronto per eseguire le verifiche."
+      - name: Elenco dei file nel repository
+        run: |
+          echo "INIZIO: elenco dei file presenti nel repository."
+          echo "Percorso di lavoro: ${{ github.workspace }}"
+          ls "${{ github.workspace }}"
+          echo "FINE: elenco dei file completato."
+      - name: Riepilogo finale del workflow
+        if: always()
+        run: |
+          echo "INIZIO: riepilogo finale."
+          echo "Stato del job: ${{ job.status }}"
+          echo "FINE: workflow terminato con stato ${{ job.status }}."

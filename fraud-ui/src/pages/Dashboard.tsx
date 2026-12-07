@@ -40,7 +40,7 @@ export default function Dashboard() {
         setRules(r);
         setScenarios(sc);
         setError('');
-      } catch (e) {
+      } catch {
         if (alive) setError('Impossibile caricare i dati');
       }
     };
