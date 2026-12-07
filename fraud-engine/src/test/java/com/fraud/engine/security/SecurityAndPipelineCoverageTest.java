@@ -1,6 +1,6 @@
 package com.fraud.engine.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.fraud.engine.FraudEngineApplication;
 import com.fraud.engine.config.FraudProperties;
 import com.fraud.engine.kafka.TransactionListener;

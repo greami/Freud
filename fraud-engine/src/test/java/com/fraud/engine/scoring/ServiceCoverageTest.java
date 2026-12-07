@@ -137,7 +137,7 @@ class ServiceCoverageTest {
         Transaction sepa = tx(Channel.SEPA_CREDIT_TRANSFER, 20);
         service.update(sepa, Decision.APPROVE);
         verify(zsets).add(eq("prof:C1:recent"), contains("tx1|"), anyDouble());
-        verify(redis, atLeastOnce()).expire(anyString(), any());
+        verify(redis, atLeastOnce()).expire(anyString(), any(java.time.Duration.class));
         verify(hashes).putAll(eq("prof:C1:stats:sepa"), anyMap());
         verify(sets).add("prof:C1:countries", "IT");
 

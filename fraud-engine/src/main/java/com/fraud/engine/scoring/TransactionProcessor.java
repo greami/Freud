@@ -1,6 +1,6 @@
 package com.fraud.engine.scoring;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.fraud.engine.config.FraudProperties;
 import com.fraud.engine.model.Transaction;
 import com.fraud.engine.profile.ProfileService;

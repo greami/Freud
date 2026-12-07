@@ -6,7 +6,7 @@ import com.fraud.engine.parser.Iso20022Parser;
 import com.fraud.engine.parser.Iso8583Parser;
 import com.fraud.engine.parser.InvalidMessageException;
 import com.fraud.engine.profile.ProfileSnapshot;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

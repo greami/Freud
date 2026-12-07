@@ -1,7 +1,7 @@
 package com.fraud.generator;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -32,7 +32,7 @@ public final class MessageFormatter {
             return tx.kind() == Tx.Kind.SEPA
                     ? new Message(topicSepa, tx.customer().id(), mapper.writeValueAsString(pacs008(tx, txId)))
                     : new Message(topicCard, tx.customer().id(), mapper.writeValueAsString(iso8583(tx, txId)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
