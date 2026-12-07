@@ -381,14 +381,21 @@ jobs:
       - name: Build application images
         run: |
           echo "INIZIO: build delle immagini applicative."
-          docker build --tag fraud-engine-ci:latest ./fraud-engine
-          docker build --tag tx-generator-ci:latest ./tx-generator
-          docker build --tag fraud-ui-ci:latest ./fraud-ui
           echo "FINE: build delle immagini applicative."
+      - name: Build fraud-engine image
+        run: docker build --no-cache --tag fraud-engine-ci:latest ./fraud-engine
+      - name: Build tx-generator image
+        if: always()
+        run: docker build --no-cache --tag tx-generator-ci:latest ./tx-generator
+      - name: Build fraud-ui image
+        if: always()
+        run: docker build --no-cache --tag fraud-ui-ci:latest ./fraud-ui
       - name: Inizio scansione fraud-engine
+        if: always()
         run: |
           echo "INIZIO: scansione dell'immagine fraud-engine."
       - name: Scan fraud-engine image
+        if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fraud-engine-ci:latest
@@ -400,10 +407,22 @@ jobs:
         if: always()
         run: |
           echo "FINE: scansione dell'immagine fraud-engine."
+      - name: Report dettagliato fraud-engine
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: fraud-engine-ci:latest
+          format: json
+          output: trivy-fraud-engine.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
       - name: Inizio scansione tx-generator
+        if: always()
         run: |
           echo "INIZIO: scansione dell'immagine tx-generator."
       - name: Scan tx-generator image
+        if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: tx-generator-ci:latest
@@ -415,10 +434,22 @@ jobs:
         if: always()
         run: |
           echo "FINE: scansione dell'immagine tx-generator."
+      - name: Report dettagliato tx-generator
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: tx-generator-ci:latest
+          format: json
+          output: trivy-tx-generator.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
       - name: Inizio scansione fraud-ui
+        if: always()
         run: |
           echo "INIZIO: scansione dell'immagine fraud-ui."
       - name: Scan fraud-ui image
+        if: always()
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: fraud-ui-ci:latest
@@ -430,3 +461,20 @@ jobs:
         if: always()
         run: |
           echo "FINE: scansione dell'immagine fraud-ui terminata con stato ${{ job.status }}."
+      - name: Report dettagliato fraud-ui
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: fraud-ui-ci:latest
+          format: json
+          output: trivy-fraud-ui.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+      - name: Pubblica report Trivy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-container-reports
+          if-no-files-found: warn
+          path: trivy-*.json
